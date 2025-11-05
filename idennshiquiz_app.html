@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>第2章「遺伝子とそのはたらき」確認テスト</title>
+    <!-- Tailwind CSS を読み込みます -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Interフォントの読み込み（Tailwindのデフォルトに似たフォント） */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap');
+        
+        body {
+            font-family: 'Inter', 'Noto Sans JP', sans-serif;
+            -webkit-tap-highlight-color: transparent; /* モバイルでのタップ時のハイライトを無効化 */
+        }
+        
+        /* カスタムスタイル */
+        .quiz-option {
+            transition: all 0.2s ease-in-out;
+        }
+        .quiz-option:hover {
+            transform: translateX(4px);
+            background-color: #f9fafb; /* cool-gray-50 */
+        }
+        .quiz-option input[type="checkbox"]:checked + span {
+            font-weight: 600;
+            color: #3b82f6; /* blue-500 */
+        }
+        
+        /* ボタンのスタイル */
+        .btn {
+            @apply w-full text-white font-bold py-3 px-6 rounded-lg shadow-md transition-all duration-300 ease-in-out;
+            transform: translateY(0);
+        }
+        .btn-primary {
+            @apply bg-blue-600;
+        }
+        .btn-primary:hover {
+            @apply bg-blue-700 shadow-lg;
+            transform: translateY(-2px);
+        }
+        .btn-secondary {
+            @apply bg-green-600;
+        }
+        .btn-secondary:hover {
+            @apply bg-green-700 shadow-lg;
+            transform: translateY(-2px);
+        }
+        
+        /* 結果表示のアニメーション */
+        .result-item {
+            opacity: 0;
+            transform: translateY(20px);
+            animation: fadeIn 0.5s ease-out forwards;
+        }
+        
+        @keyframes fadeIn {
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen flex items-center justify-center p-4">
+
+    <div class="w-full max-w-2xl mx-auto bg-white rounded-xl shadow-2xl overflow-hidden">
+        
+        <!-- ヘッダー -->
+        <header class="p-6 bg-gradient-to-r from-blue-600 to-indigo-700 text-white">
+            <h1 class="text-2xl md:text-3xl font-bold text-center">
+                第2章「遺伝子とそのはたらき」<br class="sm:hidden">確認テスト
+            </h1>
+        </header>
+
+        <!-- クイズエリア -->
+        <div id="quiz-area" class="p-6 md:p-8">
+            <!-- プログレスバーと進捗 -->
+            <div class="mb-6">
+                <div class="flex justify-between items-center mb-2">
+                    <span id="question-type" class="text-sm font-semibold text-blue-700 bg-blue-100 px-3 py-1 rounded-full"></span>
+                    <span id="progress-text" class="text-lg font-bold text-gray-700"></span>
+                </div>
+                <div class="w-full bg-gray-200 rounded-full h-2.5">
+                    <div id="progress-bar" class="bg-blue-600 h-2.5 rounded-full transition-all duration-500 ease-out"></div>
+                </div>
+            </div>
+
+            <!-- 問題文 -->
+            <div id="question-container" class="mb-6">
+                <p id="question-text" class="text-lg font-medium text-gray-900 whitespace-pre-line leading-relaxed"></p>
+            </div>
+
+            <!-- 選択肢 -->
+            <div id="options-container" class="space-y-4">
+                <!-- 選択肢はJSによってここに挿入されます -->
+            </div>
+
+            <!-- ナビゲーション -->
+            <div id="navigation-area" class="mt-8">
+                <!-- メッセージ表示欄 -->
+                <p id="message-area" class="text-center text-red-500 h-6 mb-2"></p>
+                <button id="next-btn" class="btn btn-primary">次へ</button>
+                <button id="submit-btn" class="btn btn-secondary hidden">採点する</button>
+            </div>
+        </div>
+
+        <!-- 結果エリア -->
+        <div id="results-area" class="p-6 md:p-8 hidden">
+            <h2 class="text-3xl font-bold text-center text-gray-800 mb-4">テスト結果</h2>
+            <div id="score-container" class="text-center mb-8">
+                <p class="text-xl text-gray-600">あなたの正答数は...</p>
+                <p id="score-text" class="text-6xl font-extrabold text-blue-600 my-4"></p>
+            </div>
+
+            <h3 class="text-xl font-semibold text-gray-800 mb-4 border-b pb-2">各問題の正誤</h3>
+            <div id="feedback-list" class="space-y-4 max-h-60 overflow-y-auto pr-2">
+                <!-- 正誤フィードバックはJSによってここに挿入されます -->
+            </div>
+
+            <button id="reset-btn" class="btn btn-primary mt-8">もう一度挑戦する</button>
+        </div>
+
+    </div>
+
+    <script>
+        // --- データ定義 ---
+        const quizData = [
+            // I. 正答をすべて選ぶ問題（5問）
+            {
+                id: 1,
+                type: 'correct',
+                questionText: "【知識・技能／DNAの構成】\nDNAの構造に関する以下の記述のうち、正しいものをすべて選択しなさい。",
+                options: [
+                    { text: "A. DNAのヌクレオチド鎖は、デオキシリボース（糖）とリン酸が交互に結合した基本骨格を持つ。", isAnswer: true },
+                    { text: "B. DNAの二重らせん構造において、アデニン（A）はチミン（T）と、グアニン（G）はシトシン（C）と、それぞれ対になる塩基の相補性が存在する。", isAnswer: true },
+                    { text: "C. ヌクレオチドは、リン酸と糖と塩基の3つの要素から構成される、DNAの構成単位である。", isAnswer: true },
+                    { text: "D. 塩基の相補性は、DNAの正確な複製を可能にする上で、特に重要である。", isAnswer: true }
+                ]
+            },
+            {
+                id: 2,
+                type: 'correct',
+                questionText: "【知識・技能／DNAの複製】\nDNAの複製に関する以下の記述のうち、正しいものをすべて選択しなさい。",
+                options: [
+                    { text: "A. DNAは、細胞周期のうち主に間期に複製が行われる。", isAnswer: true },
+                    { text: "B. 複製後のDNAは、元のDNAのヌクレオチド鎖のうちの1本が保存されている（半保存的複製）。", isAnswer: true },
+                    { text: "C. DNAの複製の際、もとのヌクレオチド鎖の塩基配列によって、新しく作られる鎖の塩基配列が一義的に決定される。", isAnswer: true },
+                    { text: "D. DNAの複製が行われ、分裂期にDNAが等しく分配されることにより、娘細胞は親細胞と同じ遺伝情報を持つ。", isAnswer: true }
+                ]
+            },
+            {
+                id: 3,
+                type: 'correct',
+                questionText: "【知識・技能／遺伝情報の発現】\n遺伝情報の発現とタンパク質の機能に関する以下の記述のうち、正しいものをすべて選択しなさい。",
+                options: [
+                    { text: "A. 遺伝情報は、DNAの塩基配列が、転写と翻訳の過程を経て、最終的にタンパク質のアミノ酸配列へと変換されることで発現する。", isAnswer: true },
+                    { text: "B. 遺伝情報の発現には、DNAとタンパク質との関係を理解することが不可欠である。", isAnswer: true },
+                    { text: "C. タンパク質は、生命現象を支える上で重要な物質であり、その立体構造が機能と深く関連している。", isAnswer: true },
+                    { text: "D. 遺伝情報の発現の仕組みは、すべての生物が共通して持っている性質の一つである。", isAnswer: true }
+                ]
+            },
+            {
+                id: 4,
+                type: 'correct',
+                questionText: "【思考力・判断力・表現力等／突然変異と進化】\n遺伝情報と生物の多様性に関する以下の記述のうち、正しいものをすべて選択しなさい。",
+                options: [
+                    { text: "A. DNAの複製の誤りなどによって塩基配列が永続的に変わることを突然変異という。", isAnswer: true },
+                    { text: "B. 突然変異は、アルビノ（白化個体）のように、形質に変化を引き起こすことがある。", isAnswer: true },
+                    { text: "C. 遺伝子における塩基配列の変化は、生物が進化して多様な種類に分かれていった要因の一つであると考えられている。", isAnswer: true },
+                    { text: "D. 突然変異によって新しいタンパク質が生じたり、塩基の置換がアミノ酸配列の変化をもたらさなかったりすることなどについて考察することができる。", isAnswer: true }
+                ]
+            },
+            {
+                id: 5,
+                type: 'correct',
+                questionText: "【思考力・判断力・表現力等／遺伝情報と探究】\n遺伝子の単元で求められる「思考力、判断力、表現力等」に関する以下の記述のうち、正しいものをすべて選択しなさい。",
+                options: [
+                    { text: "A. DNAの構造を模式的に示した資料に基づいて、糖とリン酸からなる基本骨格の特徴などに気付くことは、知識及び技能の活用にあたる。", isAnswer: true },
+                    { text: "B. 食事後の経過時間ごとの血糖濃度と血中ホルモン量の変化を示す資料から、血糖濃度の調節とホルモンの働きとの関係性を見いだして表現する活動は、「思考力、判断力、表現力等」の育成につながる。", isAnswer: true },
+                    { text: "C. DNAの複製の仕組みについて、一方のヌクレオチド鎖の塩基配列により、他方の鎖の配列が決まることに気付かせる指導は、理解を深める上で効果的である。", isAnswer: true },
+                    { text: "D. チンパンジーのゲノムの塩基配列とヒトの塩基配列を比較し、その違いについて情報収集や仮説の設定を行うことは、探究する力を身に付けるための学習活動である。", isAnswer: true }
+                ]
+            },
+            // II. 誤答をすべて選ぶ問題（5問）
+            {
+                id: 6,
+                type: 'incorrect',
+                questionText: "【知識・技能／DNAの構造と定義】\nDNAの構造や構成要素に関する以下の記述のうち、誤っているものをすべて選択しなさい。",
+                options: [
+                    { text: "A. DNAを構成するヌクレオチドの糖は、リボ核酸（RNA）と同じくリボースである。", isAnswer: true }, // 誤り (正解はデオキシリボース)
+                    { text: "B. DNAの二重らせん構造において、隣り合うヌクレオチドは、塩基同士の間で結合しあって鎖をつくる。", isAnswer: true }, // 誤り (正解は糖とリン酸)
+                    { text: "C. DNAを構成する4種類の塩基は、アデニン（A）、グアニン（G）、チミン（T）、ウラシル（U）である。", isAnswer: true }, // 誤り (正解はウラシル(U)ではなくシトシン(C))
+                    { text: "D. 遺伝情報は、DNAの基本骨格を構成するリン酸と糖の種類によって決定される。", isAnswer: true } // 誤り (正解は塩基配列)
+                ]
+            },
+            {
+                id: 7,
+                type: 'incorrect',
+                questionText: "【知識・技能／複製と発現の過程】\nDNAの複製および遺伝情報の発現に関する以下の記述のうち、誤っているものをすべて選択しなさい。",
+                options: [
+                    { text: "A. DNAの複製は、もとの鎖が完全に分解され、それとは無関係に新しい2本のヌクレオチド鎖が合成される。", isAnswer: true }, // 誤り (半保存的複製)
+                    { text: "B. 遺伝情報の発現において、DNAの塩基配列が変化しても、必ずアミノ酸配列が変化することはない。", isAnswer: false }, // 正しい記述 (例：コドンの3文字目が変わっても同じアミノ酸を指定する場合がある)
+                    { text: "C. 遺伝情報の発現は、すべての遺伝子で常に活発に行われ、合成されるタンパク質の量が調節されることはない。", isAnswer: true }, // 誤り (発現は調節される)
+                    { text: "D. 遺伝子の本体であるDNAは、体細胞分裂の過程で複製された後、すぐに分解されてしまう。", isAnswer: true } // 誤り (娘細胞に分配される)
+                ]
+            },
+            {
+                id: 8,
+                type: 'incorrect',
+                questionText: "【思考力・判断力・表現力等／突然変異の解釈】\n遺伝情報の変化に関する以下の記述のうち、誤っているものをすべて選択しなさい。",
+                options: [
+                    { text: "A. 突然変異とは、細胞内の環境変化に対応するために、意図的にDNAの塩基配列を変化させる現象である。", isAnswer: true }, // 誤り (ランダムに起こる)
+                    { text: "B. 突然変異は、生物に多様性をもたらす原因とはなり得ず、常に生物の生存にとって不利な結果のみをもたらす。", isAnswer: true }, // 誤り (多様性の源であり、有利・不利・中立がある)
+                    { text: "C. DNAの複製の際、塩基の相補性から外れた結合が生じても、複製後のDNAがもつ遺伝情報には影響しない。", isAnswer: true }, // 誤り (影響する＝突然変異)
+                    { text: "D. 塩基配列の置換、挿入、および欠失といった遺伝子の変化は、生物の形質に変化をもたらすこととは無関係である。", isAnswer: true } // 誤り (大いに関係がある)
+                ]
+            },
+            {
+                id: 9,
+                type: 'incorrect',
+                questionText: "【知識・技能／遺伝子の働きに関する詳細】\n遺伝子とその働きについての指導内容に関する以下の記述のうち、誤っているものをすべて選択しなさい。",
+                options: [
+                    { text: "A. 遺伝情報とタンパク質の合成の学習において、高校の「生物基礎」では、転写と翻訳の詳細な仕組み（例：tRNAの働きなど）を深く取り扱う。", isAnswer: true }, // 誤り (生物基礎では概要、詳細は「生物」)
+                    { text: "B. 遺伝情報の発現が調節される仕組みは、原核生物と真核生物で全く異なり、共通する調節機構は存在しない。", isAnswer: true }, // 誤り (基本は共通)
+                    { text: "C. 遺伝子の本体であるDNAの二重らせん構造は、細胞周期のうち、分裂期に複製される。", isAnswer: true }, // 誤り (間期に複製)
+                    { text: "D. 遺伝子とゲノムとの関係は、遺伝情報の発現の学習において、扱う必要がない。", isAnswer: true } // 誤り (重要な関連概念)
+                ]
+            },
+            {
+                id: 10,
+                type: 'incorrect',
+                questionText: "【思考力・判断力・表現力等／学習評価と資質能力】\n学習評価の観点や目標に照らして、遺伝子単元の学習に関する以下の記述のうち、誤っているものをすべて選択しなさい。",
+                options: [
+                    { text: "A. 遺伝子の単元において、「知識及び技能」の評価を充実させるためには、知識の概念的な理解を問う問題よりも、用語の丸暗記を問う問題に重点を置くべきである。", isAnswer: true }, // 誤り (概念的理解が重要)
+                    { text: "B. 観点別学習状況の評価においては、生徒が遺伝子の学習に「進んで関わり、科学的に探究しようとしている態度」を、挙手の回数や毎時間のノートの取り方といった一時的な行動で評価することが望ましい。", isAnswer: true }, // 誤り (多面的・継続的な評価が望ましい)
+                    { text: "C. DNAの塩基配列の変化と対応する変異に関する資料に基づいて、形質の違いが塩基配列の変化によって生じることに気付く活動は、「知識及び技能」の評価のみを目的とする。", isAnswer: true }, // 誤り (思考力・判断力等の評価にもつながる)
+                    { text: "D. 教師が行う学習評価は、学期末や学年末などの事後での評価に終始することが多くても、評価の結果は生徒の具体的な学習改善にはつながらないため問題はない。", isAnswer: true } // 誤り (学習改善につなげるための評価である)
+                ]
+            }
+        ];
+
+        // --- DOM要素の取得 ---
+        const quizArea = document.getElementById('quiz-area');
+        const resultsArea = document.getElementById('results-area');
+        
+        const questionTypeEl = document.getElementById('question-type');
+        const progressTextEl = document.getElementById('progress-text');
+        const progressBarEl = document.getElementById('progress-bar');
+        const questionTextEl = document.getElementById('question-text');
+        const optionsContainerEl = document.getElementById('options-container');
+        const messageAreaEl = document.getElementById('message-area');
+        
+        const nextBtn = document.getElementById('next-btn');
+        const submitBtn = document.getElementById('submit-btn');
+        const resetBtn = document.getElementById('reset-btn');
+        
+        const scoreTextEl = document.getElementById('score-text');
+        const feedbackListEl = document.getElementById('feedback-list');
+
+        // --- 状態変数 ---
+        let shuffledQuestions = [];
+        let currentQuestionIndex = 0;
+        let userAnswers = {}; // { q_id: [selected_option_text, ...] }
+        let score = 0;
+        let feedbackHtml = [];
+
+        // --- 関数 ---
+
+        /**
+         * 配列をランダムにシャッフルする（Fisher-Yatesアルゴリズム）
+         * @param {Array} array シャッフルしたい配列
+         * @returns {Array} シャッフルされた新しい配列
+         */
+        function shuffleArray(array) {
+            let newArray = [...array]; // 元の配列をコピー
+            for (let i = newArray.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [newArray[i], newArray[j]] = [newArray[j], newArray[i]];
+            }
+            return newArray;
+        }
+
+        /**
+         * クイズを開始する
+         */
+        function startQuiz() {
+            // 状態をリセット
+            shuffledQuestions = shuffleArray(quizData);
+            currentQuestionIndex = 0;
+            userAnswers = {};
+            score = 0;
+            feedbackHtml = [];
+
+            // UIをリセット
+            resultsArea.classList.add('hidden');
+            quizArea.classList.remove('hidden');
+            submitBtn.classList.add('hidden');
+            nextBtn.classList.remove('hidden');
+            feedbackListEl.innerHTML = '';
+            
+            // 最初の問題を読み込む
+            loadQuestion();
+        }
+
+        /**
+         * 現在のインデックスに基づいて問題を読み込み、表示する
+         */
+        function loadQuestion() {
+            // メッセージをクリア
+            messageAreaEl.textContent = '';
+            
+            // 現在の問題データを取得
+            const currentQuestion = shuffledQuestions[currentQuestionIndex];
+            const typeText = currentQuestion.type === 'correct' 
+                ? "【正しいものをすべて選べ】" 
+                : "【誤っているものをすべて選べ】";
+            
+            // 問題文と進捗を更新
+            questionTypeEl.textContent = typeText;
+            questionTextEl.textContent = currentQuestion.questionText;
+            progressTextEl.textContent = `問題 ${currentQuestionIndex + 1} / ${shuffledQuestions.length}`;
+            
+            // プログレスバーを更新
+            const progressPercentage = ((currentQuestionIndex + 1) / shuffledQuestions.length) * 100;
+            progressBarEl.style.width = `${progressPercentage}%`;
+
+            // 選択肢をシャッフルして表示
+            optionsContainerEl.innerHTML = '';
+            const shuffledOptions = shuffleArray(currentQuestion.options);
+            
+            shuffledOptions.forEach((option, index) => {
+                const optionId = `q${currentQuestion.id}_opt${index}`;
+                
+                const label = document.createElement('label');
+                label.htmlFor = optionId;
+                label.className = "quiz-option flex items-center p-4 border border-gray-300 rounded-lg cursor-pointer hover:border-blue-500";
+                
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.id = optionId;
+                checkbox.name = `question_${currentQuestion.id}`;
+                checkbox.value = option.text; // valueにテキスト本体を設定
+                checkbox.className = "h-5 w-5 text-blue-600 border-gray-300 rounded focus:ring-blue-500";
+                
+                const span = document.createElement('span');
+                // 変更点： option.text から "A. " などのプレフィックスを削除して表示する
+                // 最初のスペース（例: "A. " の後のスペース）以降のテキストを抽出します
+                span.textContent = option.text.substring(option.text.indexOf(' ') + 1);
+                span.className = "ml-3 text-base text-gray-800";
+                
+                label.appendChild(checkbox);
+                label.appendChild(span);
+                optionsContainerEl.appendChild(label);
+            });
+
+            // ボタンの表示を切り替え
+            if (currentQuestionIndex === shuffledQuestions.length - 1) {
+                // 最後の問題
+                nextBtn.classList.add('hidden');
+                submitBtn.classList.remove('hidden');
+            } else {
+                nextBtn.classList.remove('hidden');
+                submitBtn.classList.add('hidden');
+            }
+        }
+        
+        /**
+         * 現在の回答を保存する
+         * @returns {Array} 選択された選択肢のテキストの配列
+         */
+        function saveCurrentAnswer() {
+            const currentQuestion = shuffledQuestions[currentQuestionIndex];
+            const inputs = optionsContainerEl.querySelectorAll('input[type="checkbox"]:checked');
+            const selectedAnswers = Array.from(inputs).map(input => input.value);
+            
+            userAnswers[currentQuestion.id] = selectedAnswers;
+            return selectedAnswers;
+        }
+
+        /**
+         * 「次へ」ボタンの処理
+         */
+        function handleNextClick() {
+            const selectedAnswers = saveCurrentAnswer();
+            
+            // 選択肢を1つ以上選んでいるかチェック
+            if (selectedAnswers.length === 0) {
+                messageAreaEl.textContent = '※1つ以上の選択肢を選んでください。';
+                return;
+            }
+
+            // 次の問題へ
+            currentQuestionIndex++;
+            loadQuestion();
+        }
+
+        /**
+         * 「採点する」ボタンの処理
+         */
+        function handleSubmitClick() {
+            const selectedAnswers = saveCurrentAnswer();
+
+            // 選択肢を1つ以上選んでいるかチェック
+            if (selectedAnswers.length === 0) {
+                messageAreaEl.textContent = '※1つ以上の選択肢を選んでください。';
+                return;
+            }
+
+            // 採点処理
+            calculateScore();
+            
+            // 結果表示
+            showResults();
+        }
+
+        /**
+         * スコアを計算する
+         */
+        function calculateScore() {
+            score = 0;
+            feedbackHtml = [];
+
+            shuffledQuestions.forEach((question, index) => {
+                const userChoice = userAnswers[question.id] || [];
+                const correctAnswers = question.options
+                    .filter(opt => opt.isAnswer)
+                    .map(opt => opt.text);
+
+                // ユーザーの選択と正解が（順序不同で）完全に一致するか
+                const isCorrect = userChoice.length === correctAnswers.length && 
+                                  userChoice.every(ans => correctAnswers.includes(ans));
+                
+                let feedbackItem;
+                if (isCorrect) {
+                    score++;
+                    feedbackItem = `
+                        <div class="result-item p-3 bg-green-100 border-l-4 border-green-500 rounded">
+                            <strong class="text-green-700">問題 ${index + 1}: 正解</strong>
+                        </div>`;
+                } else {
+                    const type = question.type === 'correct' ? '正解' : '誤答';
+                    const correctText = correctAnswers.map(ans => ans.split('.')[0]).join(', ') || 'なし';
+                    feedbackItem = `
+                        <div class="result-item p-3 bg-red-100 border-l-4 border-red-500 rounded">
+                            <strong class="text-red-700">問題 ${index + 1}: 不正解</strong>
+                            <p class="text-sm text-gray-700 mt-1">
+                                (あなたの解答: ${userChoice.map(ans => ans.split('.')[0]).join(', ') || 'なし'} / 
+                                この問題の${type}: ${correctText})
+                            </p>
+                        </div>`;
+                }
+                feedbackHtml.push(feedbackItem);
+            });
+        }
+
+        /**
+         * 結果を表示する
+         */
+        function showResults() {
+            quizArea.classList.add('hidden');
+            resultsArea.classList.remove('hidden');
+            
+            scoreTextEl.textContent = `${score} / ${shuffledQuestions.length}`;
+            
+            // フィードバックを表示（アニメーションのために遅延挿入）
+            feedbackListEl.innerHTML = '';
+            feedbackHtml.forEach((item, index) => {
+                setTimeout(() => {
+                    feedbackListEl.innerHTML += item;
+                }, index * 100); // 0.1秒ずつずらして表示
+            });
+        }
+
+        // --- イベントリスナー ---
+        nextBtn.addEventListener('click', handleNextClick);
+        submitBtn.addEventListener('click', handleSubmitClick);
+        resetBtn.addEventListener('click', startQuiz);
+
+        // --- 初期実行 ---
+        document.addEventListener('DOMContentLoaded', startQuiz);
+
+    </script>
+</body>
+</html>
